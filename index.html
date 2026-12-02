@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Цифровая орнитология: Зимний дозор</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body {
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 15px;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 800px;
+    max-width: 100%;
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+  h1 { font-size: 22px; text-shadow: 1px 1px 4px rgba(0,0,0,0.4); }
+  #sound-btn {
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.4);
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  #sound-btn:hover { background: rgba(255,255,255,0.3); }
+  #game-container {
+    position: relative;
+    width: 800px;
+    max-width: 100%;
+    background: #e8f4f8;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; }
+      .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 32, 58, 0.94);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-y: auto;
+    padding: 20px 15px;
+    text-align: center;
+  }
+  .hidden { display: none !important; }
+  .overlay h2 { font-size: 24px; color: #ffd166; margin-bottom: 10px; }
+  .overlay p { font-size: 14px; line-height: 1.4; max-width: 620px; margin-bottom: 10px; color: #e0fbfc; }
+  .btn {
+    background: #06d6a0;
+    color: #073b4c;
+    border: none;
+    padding: 12px 28px;
+    font-size: 18px;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 8px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .btn:hover { background: #05b888; }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 520px; margin-top: 8px; }
+  .quiz-btn {
+    background: #118ab2;
+    color: #fff;
+    border: 2px solid #73d2de;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .bird-select { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; justify-content: center; }
+  .bird-card {
+    background: rgba(255,255,255,0.1);
+    border: 2px solid #73d2de;
+    border-radius: 10px;
+    padding: 10px;
+    width: 180px;
+    cursor: pointer;
+  }
+  .bird-card.active { background: rgba(6, 214, 160, 0.25); border-color: #06d6a0; }
+  .bird-card h3 { color: #ffd166; font-size: 15px; margin-bottom: 4px; }
+  .bird-card small { color: #cbd5e1; font-size: 12px; display: block; }
+
+  @media (max-width: 650px) {
+    #game-container { min-height: 460px; }
+    .overlay h2 { font-size: 19px; margin-bottom: 6px; }
+    .overlay p { font-size: 12px; margin-bottom: 6px; }
+    .bird-select { flex-direction: column; width: 100%; gap: 6px; margin: 6px 0; }
+    .bird-card { width: 100%; padding: 8px 10px; text-align: left; }
+    .btn { padding: 10px 22px; font-size: 16px; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>Цифровая орнитология: Зимний дозор</h1>
+  <button id="sound-btn" onclick="toggleSound()">Звук: ВКЛ</button>
+</div>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+  <!-- Стартовый экран -->
+  <div id="start-screen" class="overlay">
+    <h2>Помоги птицам пережить зиму!</h2>
+    <p>Выберите главного героя — зимующую птицу Беларуси. Управляйте полётом (стрелки <b>Вверх / Вниз</b>, клавиши <b>W / S</b> или пальцем по экрану), собирайте правильный корм и избегайте вредной еды.</p>
+    <div class="bird-select">
+      <div class="bird-card active" onclick="selectBird(0, this)">
+        <h3>Большая синица</h3>
+        <small>Parus major<br>Любит несолёное сало и семечки подсолнечника.</small>
+      </div>
+      <div class="bird-card" onclick="selectBird(1, this)">
+        <h3>Снегирь</h3>
+        <small>Pyrrhula pyrrhula<br>Предпочитает ягоды рябины, калины и семена ясеня.</small>
+      </div>
+      <div class="bird-card" onclick="selectBird(2, this)">
+        <h3>Поползень</h3>
+        <small>Sitta europaea<br>Запасает орехи, жёлуди и нежареные семечки.</small>
+      </div>
+    </div>
+    <button class="btn" onclick="startGame()">Начать игру</button>
+  </div>
+
+  <!-- Экран орнитологической викторины -->
+  <div id="quiz-screen" class="overlay hidden">
+    <h2>Орнитологический пост</h2>
+    <p id="quiz-question">Вопрос...</p>
+    <div id="quiz-options" class="quiz-options"></div>
+  </div>
+
+  <!-- Финальный экран -->
+  <div id="end-screen" class="overlay hidden">
+    <h2 id="end-title">Итоги зимовки</h2>
+    <p id="end-stats"></p>
+    <p id="end-fact" style="color: #ffd166; font-style: italic;"></p>
+    <button class="btn" onclick="resetGame()">Сыграть ещё раз</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- Звуковой движок (Web Audio API) ---
+let audioCtx = null;
+let soundEnabled = true;
+let musicInterval = null;
+let noteStep = 0;
+
+// Спокойная зимняя мелодия (ноты в Гц)
+const melody = [
+  523.25, 659.25, 783.99, 659.25,
+  587.33, 698.46, 880.00, 698.46,
+  523.25, 659.25, 783.99, 1046.50,
+  987.77, 783.99, 659.25, 587.33
+];
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration, type, volume) {
+  if (!soundEnabled || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume || 0.05, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function startMusic() {
+  stopMusic();
+  noteStep = 0;
+  musicInterval = setInterval(() => {
+    if (gameState === 'PLAYING' && soundEnabled) {
+      playTone(melody[noteStep % melody.length], 0.42, 'triangle', 0.035);
+      noteStep++;
+    }
+  }, 450);
+}
+
+function stopMusic() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
+
+function playGoodSound() {
+  playTone(587.33, 0.12, 'sine', 0.09);
+  setTimeout(() => playTone(880.00, 0.18, 'sine', 0.09), 90);
+}
+
+function playBadSound() {
+  playTone(220.00, 0.18, 'sawtooth', 0.07);
+  setTimeout(() => playTone(155.56, 0.25, 'sawtooth', 0.07), 120);
+}
+
+function toggleSound() {
+  initAudio();
+  soundEnabled = !soundEnabled;
+  document.getElementById('sound-btn').textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+}
+
+// --- Данные игры ---
+const birdsData = [
+  { name: "Большая синица", body: "#f4d35e", head: "#1d3557", wing: "#457b9d", bellyLine: "#1d3557", fact: "За короткий зимний день синица съедает корма столько, сколько весит сама (около 15-20 г)." },
+  { name: "Снегирь", body: "#e63946", head: "#1d1e2c", wing: "#6c757d", bellyLine: null, fact: "Красная грудка есть только у самцов снегиря, у самок оперение скромного буро-серого цвета." },
+  { name: "Поползень", body: "#f4a261", head: "#5c7cfa", wing: "#4c6ef5", bellyLine: null, fact: "Поползень — единственная птица в наших лесах, способная бегать по стволу дерева вниз головой." }
+];
+
+const goodFoods = [
+  { label: "Несолёные семечки", color: "#2b2d42", points: 10 },
+  { label: "Ягоды рябины", color: "#d90429", points: 15 },
+  { label: "Несолёное сало", color: "#fff3b0", points: 20 },
+  { label: "Овёс и просо", color: "#e9c46a", points: 10 }
+];
+
+const badFoods = [
+  { label: "Чёрный хлеб (опасно!)", color: "#582f0e", damage: 25 },
+  { label: "Солёные чипсы", color: "#f77f00", damage: 30 },
+  { label: "Испорченная крупа", color: "#606c38", damage: 25 }
+];
+
+const quizQuestions = [
+  {
+    q: "Почему птиц зимой категорически нельзя кормить ржаным (чёрным) хлебом?",
+    options: [
+      "Он вызывает брожение и закисание в зобу, что приводит к гибели птицы",
+      "Птицы не видят тёмный хлеб на снегу",
+      "От чёрного хлеба у птиц выпадают маховые перья"
+    ],
+    correct: 0
+  },
+  {
+    q: "Какое сало можно класть в кормушку для синиц и дятлов?",
+    options: [
+      "Копчёное со специями",
+      "Только свежее несолёное сало",
+      "Солёное сало из магазина"
+    ],
+    correct: 1
+  },
+  {
+    q: "Какая птица прилетает к нам зимовать с севера и имеет хохолок на голове?",
+    options: [
+      "Свиристель",
+      "Ласточка-береговушка",
+      "Иволга"
+    ],
+    correct: 0
+  }
+];
+
+let selectedBirdIdx = 0;
+let gameState = 'START';
+let score = 0;
+let energy = 100;
+let distance = 0;
+let quizIndex = 0;
+let nextQuizDist = 550;
+
+let bird = { x: 120, y: 250, vy: 0, radius: 22 };
+let targetTouchY = null;
+let items = [];
+let snowflakes = Array.from({ length: 50 }, () => ({
+  x: Math.random() * 800,
+  y: Math.random() * 500,
+  r: Math.random() * 3 + 1,
+  s: Math.random() * 1.2 + 0.4
+}));
+
+let keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function selectBird(idx, el) {
+  initAudio();
+  playTone(660, 0.1, 'sine', 0.05);
+  selectedBirdIdx = idx;
+  document.querySelectorAll('.bird-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function startGame() {
+  initAudio();
+  document.getElementById('start-screen').classList.add('hidden');
+  score = 0;
+  energy = 100;
+  distance = 0;
+  quizIndex = 0;
+  nextQuizDist = 550;
+  items = [];
+  bird.y = 250;
+  bird.vy = 0;
+  targetTouchY = null;
+  gameState = 'PLAYING';
+  startMusic();
+  requestAnimationFrame(loop);
+}
+
+function resetGame() {
+  stopMusic();
+  document.getElementById('end-screen').classList.add('hidden');
+  document.getElementById('start-screen').classList.remove('hidden');
+}
+
+function spawnItem() {
+  const isGood = Math.random() < 0.62;
+  const template = isGood
+    ? goodFoods[Math.floor(Math.random() * goodFoods.length)]
+    : badFoods[Math.floor(Math.random() * badFoods.length)];
+  items.push({
+    x: 840,
+    y: Math.random() * 380 + 60,
+    isGood,
+    ...template,
+    speed: 1.4 + Math.random() * 0.7
+  });
+}
+
+function triggerQuiz() {
+  if (quizIndex >= quizQuestions.length) return;
+  gameState = 'QUIZ';
+  const qObj = quizQuestions[quizIndex];
+  document.getElementById('quiz-question').textContent = qObj.q;
+  const optDiv = document.getElementById('quiz-options');
+  optDiv.innerHTML = '';
+  qObj.options.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.className = 'quiz-btn';
+    b.textContent = opt;
+    b.onclick = () => {
+      if (i === qObj.correct) {
+        playGoodSound();
+        score += 50;
+        energy = Math.min(100, energy + 25);
+      } else {
+        playBadSound();
+        energy -= 15;
+      }
+      quizIndex++;
+      nextQuizDist += 650;
+      targetTouchY = null;
+      document.getElementById('quiz-screen').classList.add('hidden');
+      gameState = 'PLAYING';
+      requestAnimationFrame(loop);
+    };
+    optDiv.appendChild(b);
+  });
+  document.getElementById('quiz-screen').classList.remove('hidden');
+}
+
+function drawBird() {
+  const b = birdsData[selectedBirdIdx];
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+
+  // Хвост
+  ctx.fillStyle = b.wing;
+  ctx.beginPath();
+  ctx.moveTo(-18, 0);
+  ctx.lineTo(-38, -8);
+  ctx.lineTo(-35, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  // Тело
+  ctx.fillStyle = b.body;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 24, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Полоска на грудке (для синицы)
+  if (b.bellyLine) {
+    ctx.strokeStyle = b.bellyLine;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-5, 14);
+    ctx.lineTo(15, 12);
+    ctx.stroke();
+  }
+
+  // Голова
+  ctx.fillStyle = b.head;
+  ctx.beginPath();
+  ctx.arc(14, -7, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Белая щёчка у синицы
+  if (selectedBirdIdx === 0) {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.ellipse(15, -5, 6, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Глаз
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(18, -9, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#000";
+  ctx.beginPath();
+  ctx.arc(19, -9, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Клюв
+  ctx.fillStyle = "#333";
+  ctx.beginPath();
+  ctx.moveTo(25, -8);
+  ctx.lineTo(34, -5);
+  ctx.lineTo(25, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Крыло
+  ctx.fillStyle = b.wing;
+  ctx.beginPath();
+  ctx.ellipse(-3, 2, 13, 8, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBackground() {
+  const grad = ctx.createLinearGradient(0, 0, 0, 500);
+  grad.addColorStop(0, "#a8dadc");
+  grad.addColorStop(1, "#f1faee");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 800, 500);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(0, 440);
+  ctx.quadraticCurveTo(250, 410, 500, 445);
+  ctx.quadraticCurveTo(680, 465, 800, 430);
+  ctx.lineTo(800, 500);
+  ctx.lineTo(0, 500);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  snowflakes.forEach(s => {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+    s.x -= s.s;
+    s.y += s.s * 0.7;
+    if (s.x < 0) s.x = 800;
+    if (s.y > 500) s.y = 0;
+  });
+}
+
+function drawHUD() {
+  ctx.fillStyle = "rgba(29, 53, 87, 0.85)";
+  ctx.fillRect(0, 0, 800, 42);
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 15px Segoe UI";
+  ctx.fillText("Птица: " + birdsData[selectedBirdIdx].name, 15, 26);
+  ctx.fillText("Очки: " + score, 250, 26);
+  ctx.fillText("Дистанция: " + Math.floor(distance / 10) + " м", 380, 26);
+
+  ctx.fillText("Энергия:", 550, 26);
+  ctx.strokeStyle = "#fff";
+  ctx.strokeRect(625, 12, 150, 18);
+  ctx.fillStyle = energy > 40 ? "#06d6a0" : "#e63946";
+  ctx.fillRect(627, 14, Math.max(0, (energy / 100) * 146), 14);
+}
+
+function endGame(win) {
+  gameState = 'END';
+  stopMusic();
+  if (win) {
+    playGoodSound();
+  } else {
+    playBadSound();
+  }
+  const b = birdsData[selectedBirdIdx];
+  document.getElementById('end-title').textContent = win
+    ? "Отличная работа! Птица успешно перезимовала!"
+    : "Запас энергии иссяк!";
+  document.getElementById('end-stats').textContent =
+    "Ваш результат: " + score + " очков | Пройдено: " + Math.floor(distance / 10) + " м.";
+  document.getElementById('end-fact').textContent = "Знаете ли вы? " + b.fact;
+  document.getElementById('end-screen').classList.remove('hidden');
+}
+
+function loop() {
+  if (gameState !== 'PLAYING') return;
+
+  drawBackground();
+
+  // Плавное управление птицей (уменьшенная скорость)
+  if (keys['ArrowUp'] || keys['KeyW']) {
+    targetTouchY = null;
+    bird.vy = -2.6;
+  } else if (keys['ArrowDown'] || keys['KeyS']) {
+    targetTouchY = null;
+    bird.vy = 2.6;
+  } else if (targetTouchY !== null) {
+    const diff = targetTouchY - bird.y;
+    if (Math.abs(diff) > 2) {
+      bird.vy = Math.max(-2.8, Math.min(2.8, diff * 0.08));
+    } else {
+      bird.vy = 0;
+    }
+  } else {
+    bird.vy *= 0.85;
+  }
+
+  bird.y += bird.vy;
+  bird.y = Math.max(60, Math.min(440, bird.y));
+
+  distance += 0.8;
+  energy -= 0.0175;
+
+  if (Math.random() < 0.011) spawnItem();
+
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    it.x -= it.speed;
+
+    ctx.fillStyle = it.color;
+    ctx.beginPath();
+    ctx.arc(it.x, it.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = it.isGood ? "#06d6a0" : "#e63946";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#1d3557";
+    ctx.font = "bold 12px Segoe UI";
+    ctx.fillText(it.label, it.x - 45, it.y - 18);
+
+    const dx = bird.x - it.x;
+    const dy = bird.y - it.y;
+    if (Math.hypot(dx, dy) < bird.radius + 12) {
+      if (it.isGood) {
+        playGoodSound();
+        score += it.points;
+        energy = Math.min(100, energy + 12);
+      } else {
+        playBadSound();
+        energy -= it.damage;
+      }
+      items.splice(i, 1);
+      continue;
+    }
+
+    if (it.x < -100) items.splice(i, 1);
+  }
+
+  drawBird();
+  drawHUD();
+
+  if (distance >= nextQuizDist && quizIndex < quizQuestions.length) {
+    triggerQuiz();
+    return;
+  }
+
+  if (energy <= 0) {
+    endGame(false);
+    return;
+  }
+
+  if (distance >= 2200) {
+    endGame(true);
+    return;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// Управление касанием на Android и iOS
+canvas.addEventListener('touchstart', handleTouch, { passive: false });
+canvas.addEventListener('touchmove', handleTouch, { passive: false });
+
+function handleTouch(e) {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const scaleY = canvas.height / rect.height;
+  const touchY = (e.touches[0].clientY - rect.top) * scaleY;
+  targetTouchY = Math.max(60, Math.min(440, touchY));
+}
+</script>
+</body>
+</html>
